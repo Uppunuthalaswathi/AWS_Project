@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weekly Diet Plan Generator</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f4f7f6;
+      color: #333;
+      margin: 0;
+      padding: 0;
+    }
+
+    header {
+      background-color: #4CAF50;
+      color: white;
+      padding: 20px 0;
+      text-align: center;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    main {
+      max-width: 1200px;
+      margin: 20px auto;
+      padding: 0 20px;
+    }
+
+    .card {
+      background-color: white;
+      padding: 20px;
+      margin-bottom: 25px;
+      border-radius: 8px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    h2 {
+      color: #388E3C;
+      border-bottom: 2px solid #E8F5E9;
+      padding-bottom: 10px;
+      margin-top: 0;
+    }
+
+    #add-food-form {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 768px) {
+      #add-food-form {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    #add-food-form input[type="text"],
+    #add-food-form input[type="number"] {
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+
+    #add-food-form button {
+      grid-column: 1 / -1;
+      background-color: #8BC34A;
+      color: white;
+      border: none;
+      padding: 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: background-color 0.3s;
+    }
+
+    #add-food-form button:hover {
+      background-color: #689F38;
+    }
+
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+      flex-wrap: wrap;
+    }
+
+    #generate-plan-btn {
+      background-color: #03A9F4;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: background-color 0.3s;
+    }
+
+    #generate-plan-btn:hover {
+      background-color: #0288D1;
+    }
+
+    .plan-table-container {
+      overflow-x: auto;
+    }
+
+    #weekly-plan-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+
+    #weekly-plan-table th,
+    #weekly-plan-table td {
+      border: 1px solid #ddd;
+      padding: 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    #weekly-plan-table th {
+      background-color: #f2f2f2;
+      color: #333;
+      white-space: nowrap;
+    }
+
+    #weekly-plan-table tr:nth-child(even) {
+      background-color: #f9f9f9;
+    }
+
+    #weekly-plan-table tr:hover {
+      background-color: #f1f1f1;
+    }
+
+    .message {
+      padding: 10px;
+      border-radius: 4px;
+      margin-top: 10px;
+    }
+
+    .success {
+      background-color: #E8F5E9;
+      color: #388E3C;
+      border: 1px solid #8BC34A;
+    }
+
+    .error {
+      background-color: #FFEBEE;
+      color: #D32F2F;
+      border: 1px solid #F44336;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>🍽️ Weekly Diet Plan Generator</h1>
+  </header>
+
+  <main>
+    <section id="add-food-section" class="card">
+      <h2>➕ Add New Food Item (to Database)</h2>
+      <form id="add-food-form">
+        <input type="text" name="name" placeholder="Food Name (e.g., Apple, Chicken)" required>
+        <input type="text" name="serving_size" placeholder="Serving Size (e.g., 1 medium, 100g)" required>
+        <input type="number" name="calories" placeholder="Calories (kcal)" required>
+        <input type="number" name="protein" placeholder="Protein (g)" step="0.1" required>
+        <input type="number" name="fat" placeholder="Fat (g)" step="0.1" required>
+        <input type="number" name="carbohydrate" placeholder="Carb (g)" step="0.1" required>
+        <button type="submit">Add Nutrition Record</button>
+      </form>
+      <p id="add-food-message" class="message"></p>
+    </section>
+
+    <section id="plan-generator-section" class="card">
+      <h2>📅 Generate Balanced Diet Plan</h2>
+      <div class="controls">
+        <p>Total available items: <span id="item-count">0</span>. Click to generate a random 7-day plan.</p>
+        <button id="generate-plan-btn">Generate New Plan</button>
+      </div>
+      <p id="generation-message" class="message"></p>
+
+      <div class="plan-table-container">
+        <table id="weekly-plan-table">
+          <thead>
+            <tr>
+              <th>Day</th>
+              <th>Breakfast 🥐</th>
+              <th>Lunch 🥗</th>
+              <th>Dinner 🍲</th>
+              <th>Total Calories</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const API_BASE_URL = "http://43.204.36.39:5000";
+
+    const addFoodForm = document.getElementById('add-food-form');
+    const addFoodMessage = document.getElementById('add-food-message');
+    const generatePlanBtn = document.getElementById('generate-plan-btn');
+    const generationMessage = document.getElementById('generation-message');
+    const weeklyPlanBody = document.querySelector('#weekly-plan-table tbody');
+    const itemCountSpan = document.getElementById('item-count');
+
+    let allNutritionData = [];
+
+    async function fetchAllNutritionData() {
+      try {
+        const response = await fetch(`${API_BASE_URL}/allNutrition`);
+        if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+        allNutritionData = await response.json();
+
+        itemCountSpan.textContent = allNutritionData.length;
+
+        if (allNutritionData.length === 0) {
+          generationMessage.textContent = 'Database is empty. Please add some food items first.';
+          generationMessage.className = 'message error';
+          generatePlanBtn.disabled = true;
+        } else {
+          generationMessage.textContent = `Data loaded successfully. ${allNutritionData.length} items available.`;
+          generationMessage.className = 'message success';
+          generatePlanBtn.disabled = false;
+        }
+      } catch (error) {
+        console.error('Error fetching nutrition data:', error);
+        generationMessage.textContent = 'Error connecting to API. Check console for details.';
+        generationMessage.className = 'message error';
+        generatePlanBtn.disabled = true;
+      }
+    }
+
+    async function handleAddFood(event) {
+      event.preventDefault();
+      addFoodMessage.textContent = 'Adding record...';
+      addFoodMessage.className = 'message';
+
+      const formData = new FormData(addFoodForm);
+      const data = {};
+
+      formData.forEach((value, key) => {
+        data[key] = ['calories', 'protein', 'fat', 'carbohydrate'].includes(key)
+          ? parseFloat(value)
+          : value;
+      });
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/addNutrition`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+          addFoodMessage.textContent = `✅ Success! Food item "${data.name}" added (ID: ${result.id}).`;
+          addFoodMessage.className = 'message success';
+          addFoodForm.reset();
+          fetchAllNutritionData();
+        } else {
+          addFoodMessage.textContent = `❌ Error: ${result.error || 'Failed to add record.'}`;
+          addFoodMessage.className = 'message error';
+        }
+      } catch (error) {
+        console.error('Add food error:', error);
+        addFoodMessage.textContent = `Network error: ${error.message}`;
+        addFoodMessage.className = 'message error';
+      }
+    }
+
+    function generateWeeklyPlan() {
+      if (allNutritionData.length === 0) {
+        alert("Cannot generate plan: No food items available. Please add some first.");
+        return;
+      }
+
+      const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+      weeklyPlanBody.innerHTML = '';
+
+      const getRandomMeal = () => allNutritionData[Math.floor(Math.random() * allNutritionData.length)];
+
+      days.forEach(day => {
+        const breakfast = getRandomMeal();
+        const lunch = getRandomMeal();
+        const dinner = getRandomMeal();
+
+        const b_cal = parseFloat(breakfast.calories) || 0;
+        const l_cal = parseFloat(lunch.calories) || 0;
+        const d_cal = parseFloat(dinner.calories) || 0;
+        const totalCalories = b_cal + l_cal + d_cal;
+
+        const row = weeklyPlanBody.insertRow();
+        row.insertCell().textContent = day;
+        row.insertCell().innerHTML = `<strong>${breakfast.name}</strong><br>(${breakfast.serving_size} - ${b_cal.toFixed(0)} kcal)`;
+        row.insertCell().innerHTML = `<strong>${lunch.name}</strong><br>(${lunch.serving_size} - ${l_cal.toFixed(0)} kcal)`;
+        row.insertCell().innerHTML = `<strong>${dinner.name}</strong><br>(${dinner.serving_size} - ${d_cal.toFixed(0)} kcal)`;
+
+        const totalCell = row.insertCell();
+        totalCell.textContent = totalCalories.toFixed(0) + ' kcal';
+        if (totalCalories > 2200) {
+          totalCell.style.fontWeight = 'bold';
+          totalCell.style.color = '#D32F2F';
+        }
+      });
+
+      generationMessage.textContent = 'Weekly plan generated successfully ✅';
+      generationMessage.className = 'message success';
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      fetchAllNutritionData();
+      addFoodForm.addEventListener('submit', handleAddFood);
+      generatePlanBtn.addEventListener('click', generateWeeklyPlan);
+    });
+  </script>
+</body>
+</html>
